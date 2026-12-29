@@ -10,7 +10,7 @@ class GestureInterpreterTest {
 
     @Test fun indexFingerPointingMovesCursorInsteadOfPausing() {
         val commands = mutableListOf<GestureCommand>()
-        GestureInterpreter.process(listOf(pointingHand()), 1080, 2400, 500L) { commands += it }
+        GestureInterpreter.process(listOf(pointingHandAt(0.50f)), 1080, 2400, 500L) { commands += it }
         assertTrue(commands.any { it is GestureCommand.Cursor })
         assertTrue(commands.none { it is GestureCommand.Pause })
     }
@@ -33,9 +33,16 @@ class GestureInterpreterTest {
         assertTrue(scroll.paths.all { (start, _) -> start.y > 500f && start.y < 1500f })
     }
 
-    private fun pointingHand(): List<Point> = handBase().toMutableList().apply {
-        this[8] = Point(0.50f, 0.20f)
-        this[6] = Point(0.50f, 0.38f)
+    @Test fun twoHandsMovingApartEmitsZoomGesture() {
+        val commands = mutableListOf<GestureCommand>()
+        GestureInterpreter.process(listOf(pointingHandAt(0.35f), pointingHandAt(0.65f)), 1000, 2000, 500L) { commands += it }
+        GestureInterpreter.process(listOf(pointingHandAt(0.25f), pointingHandAt(0.75f)), 1000, 2000, 750L) { commands += it }
+        assertTrue(commands.any { it is GestureCommand.MultiSwipe })
+    }
+
+    private fun pointingHandAt(x: Float): List<Point> = handBase().toMutableList().apply {
+        this[8] = Point(x, 0.20f)
+        this[6] = Point(x, 0.38f)
     }
 
     private fun twoFingerHand(indexY: Float): List<Point> = handBase().toMutableList().apply {
