@@ -131,6 +131,7 @@ private fun LuoMotionScreen(
     var cameraOk by remember { mutableStateOf(cameraGranted()) }
     var accessOk by remember { mutableStateOf(accessibilityEnabled()) }
     var trackingStatus by remember { mutableStateOf(MotionService.trackingStatus) }
+    var gestureStatus by remember { mutableStateOf(MotionService.gestureStatus) }
     val hasFailure = !active && (trackingStatus.contains("failed", ignoreCase = true) || trackingStatus.startsWith("Could not start"))
 
     LaunchedEffect(Unit) {
@@ -139,6 +140,7 @@ private fun LuoMotionScreen(
             cameraOk = cameraGranted()
             accessOk = accessibilityEnabled()
             trackingStatus = MotionService.trackingStatus
+            gestureStatus = MotionService.gestureStatus
             kotlinx.coroutines.delay(500)
         }
     }
@@ -210,6 +212,7 @@ private fun LuoMotionScreen(
                     Text("LIVE STATUS", color = Silver, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text(if (active || hasFailure) trackingStatus else "Ready when you are. Activate touchless mode to start the front camera.", color = when { hasFailure -> Color(0xFFFFB86B); active && trackingStatus.startsWith("Hand detected") -> Color(0xFF7DE0AE); else -> Muted }, fontSize = 12.sp, lineHeight = 17.sp)
+                    if (active) Text("LAST GESTURE  •  $gestureStatus", color = Silver, fontSize = 10.sp, lineHeight = 14.sp)
                     if (active && !accessOk) Text("Enable Luo Motion gesture control in Android Accessibility settings.", color = Color(0xFFFFB86B), fontSize = 11.sp)
                 }
             }
