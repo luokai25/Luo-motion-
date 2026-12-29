@@ -15,6 +15,20 @@ class GestureInterpreterTest {
         assertTrue(commands.none { it is GestureCommand.Pause })
     }
 
+    @Test fun thumbIndexPinchAndReleaseEmitsTap() {
+        val commands = mutableListOf<GestureCommand>()
+        val pinched = handBase().toMutableList().apply {
+            this[8] = Point(0.50f, 0.20f)
+            this[6] = Point(0.50f, 0.38f)
+            this[4] = Point(0.51f, 0.22f)
+        }
+        GestureInterpreter.process(listOf(pinched), 1080, 2400, 500L) { commands += it }
+        GestureInterpreter.process(listOf(pinched), 1080, 2400, 520L) { commands += it }
+        val released = pinched.toMutableList().apply { this[4] = Point(0.25f, 0.50f) }
+        GestureInterpreter.process(listOf(released), 1080, 2400, 600L) { commands += it }
+        assertEquals(1, commands.count { it is GestureCommand.Tap })
+    }
+
     @Test fun closedFistPausesAfterThreeFrames() {
         val commands = mutableListOf<GestureCommand>()
         val fist = closedFist()
