@@ -5,8 +5,8 @@ APK="app/build/outputs/apk/debug/app-debug.apk"
 test -f "$APK"
 
 dump_ui() {
-  adb shell uiautomator dump /sdcard/luo-motion-window.xml >/dev/null 2>&1 || true
-  adb exec-out cat /sdcard/luo-motion-window.xml 2>/dev/null || true
+  timeout 20s adb shell uiautomator dump /sdcard/luo-motion-window.xml >/dev/null 2>&1 || true
+  timeout 10s adb exec-out cat /sdcard/luo-motion-window.xml 2>/dev/null || true
 }
 
 tap_text() {
@@ -36,12 +36,12 @@ raise SystemExit(2)
 }
 
 adb logcat -c
-adb install -r "$APK"
+timeout 90s adb install -r "$APK"
 adb shell pm grant com.luo.motion android.permission.CAMERA
 adb shell pm grant com.luo.motion android.permission.POST_NOTIFICATIONS || true
 adb shell settings put secure enabled_accessibility_services com.luo.motion/.GestureAccessibilityService
 adb shell settings put secure accessibility_enabled 1
-adb shell am start -W -n com.luo.motion/.MainActivity
+timeout 30s adb shell am start -W -n com.luo.motion/.MainActivity
 
 sleep 3
 tap_text "ACTIVATE"
