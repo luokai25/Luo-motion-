@@ -1,11 +1,63 @@
 package com.luo.motion
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class GestureInterpreterTest {
-    @Test fun resetIsSafe() {
-        GestureInterpreter.reset()
-        assertTrue(true)
+    @Before fun reset() = GestureInterpreter.reset()
+
+    @Test fun indexFingerPointingMovesCursorInsteadOfPausing() {
+        val commands = mutableListOf<GestureCommand>()
+        GestureInterpreter.process(listOf(pointingHand()), 1080, 2400, 500L) { commands += it }
+        assertTrue(commands.any { it is GestureCommand.Cursor })
+        assertTrue(commands.none { it is GestureCommand.Pause })
+    }
+
+    @Test fun closedFistPausesAfterThreeFrames() {
+        val commands = mutableListOf<GestureCommand>()
+        val fist = closedFist()
+        GestureInterpreter.process(listOf(fist), 1080, 2400, 500L) { commands += it }
+        GestureInterpreter.process(listOf(fist), 1080, 2400, 520L) { commands += it }
+        GestureInterpreter.process(listOf(fist), 1080, 2400, 540L) { commands += it }
+        assertEquals(1, commands.count { it is GestureCommand.Pause })
+    }
+
+    @Test fun twoFingerMovementEmitsScrollAtFingerPosition() {
+        val commands = mutableListOf<GestureCommand>()
+        GestureInterpreter.process(listOf(twoFingerHand(0.50f)), 1000, 2000, 500L) { commands += it }
+        GestureInterpreter.process(listOf(twoFingerHand(0.57f)), 1000, 2000, 700L) { commands += it }
+        val scroll = commands.filterIsInstance<GestureCommand.MultiSwipe>().single()
+        assertTrue(scroll.paths.all { (start, end) -> end.y > start.y })
+        assertTrue(scroll.paths.all { (start, _) -> start.y > 500f && start.y < 1500f })
+    }
+
+    private fun pointingHand(): List<Point> = handBase().toMutableList().apply {
+        this[8] = Point(0.50f, 0.20f)
+        this[6] = Point(0.50f, 0.38f)
+    }
+
+    private fun twoFingerHand(indexY: Float): List<Point> = handBase().toMutableList().apply {
+        this[8] = Point(0.48f, indexY)
+        this[6] = Point(0.48f, indexY + 0.15f)
+        this[12] = Point(0.55f, indexY)
+        this[10] = Point(0.55f, indexY + 0.15f)
+    }
+
+    private fun closedFist(): List<Point> = handBase().toMutableList().apply {
+        this[8] = Point(0.50f, 0.55f); this[6] = Point(0.50f, 0.40f)
+        this[12] = Point(0.55f, 0.55f); this[10] = Point(0.55f, 0.40f)
+        this[16] = Point(0.60f, 0.55f); this[14] = Point(0.60f, 0.40f)
+        this[20] = Point(0.65f, 0.55f); this[18] = Point(0.65f, 0.40f)
+    }
+
+    private fun handBase(): List<Point> = List(21) { Point(0.50f, 0.50f) }.toMutableList().apply {
+        this[0] = Point(0.50f, 0.80f)
+        this[4] = Point(0.30f, 0.50f)
+        this[6] = Point(0.50f, 0.40f); this[8] = Point(0.50f, 0.55f)
+        this[10] = Point(0.55f, 0.40f); this[12] = Point(0.55f, 0.55f)
+        this[14] = Point(0.60f, 0.40f); this[16] = Point(0.60f, 0.55f)
+        this[18] = Point(0.65f, 0.40f); this[20] = Point(0.65f, 0.55f)
     }
 }
