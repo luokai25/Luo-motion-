@@ -32,6 +32,7 @@ class MotionService : LifecycleService() {
     private var handLandmarker: HandLandmarker? = null
     private lateinit var analyzerExecutor: ExecutorService
     private val processing = AtomicBoolean(false)
+    private val landmarkerLock = Any()
     private var lastFrameTime = 0L
 
     override fun onCreate() {
@@ -104,7 +105,9 @@ class MotionService : LifecycleService() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             try {
+                if (!isRunning) return@addListener
                 val provider = future.get()
+                if (!isRunning) return@addListener
                 cameraProvider = provider
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -153,7 +156,9 @@ class MotionService : LifecycleService() {
             val mpImage = BitmapImageBuilder(bitmap).build()
             val timestamp = SystemClock.uptimeMillis().coerceAtLeast(lastFrameTime + 1)
             lastFrameTime = timestamp
-            handLandmarker?.detectForVideo(mpImage, timestamp)?.let { processResult(it) }
+            synchronized(landmarkerLock) {
+                if (isRunning) handLandmarker?.detectForVideo(mpImage, timestamp)?.let { processResult(it) }
+            }
             bitmap.recycle()
         } catch (error: Exception) {
             android.util.Log.w(TAG, "Frame processing skipped", error)
@@ -184,8 +189,16 @@ class MotionService : LifecycleService() {
         trackingStatus = status
         cameraProvider?.unbindAll()
         cameraProvider = null
-        handLandmarker?.close()
-        handLandmarker = null
+        // Close MediaPipe on the same serialized executor used for inference. This avoids
+        // racing native close() against detectForVideo() while a camera frame is in flight.
+        if (::analyzerExecutor.isInitialized && !analyzerExecutor.isShutdown) {
+            analyzerExecutor.execute {
+                synchronized(landmarkerLock) {
+                    handLandmarker?.close()
+                    handLandmarker = null
+                }
+            }
+        }
         GestureInterpreter.reset()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -225,9 +238,9 @@ class MotionService : LifecycleService() {
         isRunning = false
         cameraProvider?.unbindAll()
         cameraProvider = null
-        handLandmarker?.close()
-        handLandmarker = null
-        if (::analyzerExecutor.isInitialized) analyzerExecutor.shutdown()
+        if (::analyzerExecutor.isInitialized) {
+            analyzerExecutor.shutdown()
+        }
         super.onDestroy()
     }
 
