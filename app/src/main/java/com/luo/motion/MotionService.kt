@@ -59,21 +59,45 @@ class MotionService : LifecycleService() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             isRunning = true
-            trackingStatus = "Starting camera and hand tracking…"
-            handLandmarker = HandLandmarker.createFromOptions(
-                this,
-                HandLandmarker.HandLandmarkerOptions.builder()
-                    .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
-                    .setRunningMode(RunningMode.VIDEO)
-                    .setNumHands(2)
-                    .setMinHandDetectionConfidence(0.55f)
-                    .setMinHandPresenceConfidence(0.55f)
-                    .setMinTrackingConfidence(0.5f)
-                    .build()
-            )
-            bindCamera()
+            trackingStatus = "Preparing hand tracking…"
+            // MediaPipe model initialization can be expensive. Keep it off the main
+            // thread so activation does not freeze or destabilize the launcher UI.
+            analyzerExecutor.execute {
+                try {
+                    val landmarker = HandLandmarker.createFromOptions(
+                        applicationContext,
+                        HandLandmarker.HandLandmarkerOptions.builder()
+                            .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+                            .setRunningMode(RunningMode.VIDEO)
+                            .setNumHands(2)
+                            .setMinHandDetectionConfidence(0.55f)
+                            .setMinHandPresenceConfidence(0.55f)
+                            .setMinTrackingConfidence(0.5f)
+                            .build()
+                    )
+                    if (!isRunning) {
+                        landmarker.close()
+                        return@execute
+                    }
+                    handLandmarker = landmarker
+                    androidx.core.content.ContextCompat.getMainExecutor(this).execute {
+                        if (isRunning) bindCamera()
+                        else {
+                            handLandmarker?.close()
+                            handLandmarker = null
+                        }
+                    }
+                } catch (error: Exception) {
+                    android.util.Log.e(TAG, "Unable to initialize hand tracking model", error)
+                    androidx.core.content.ContextCompat.getMainExecutor(this).execute {
+                        trackingStatus = "Hand tracking failed to start: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}"
+                        stopMotion()
+                    }
+                }
+            }
         } catch (error: Exception) {
             android.util.Log.e(TAG, "Unable to start touchless tracking", error)
+            trackingStatus = "Activation failed: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}"
             stopMotion()
         }
     }
