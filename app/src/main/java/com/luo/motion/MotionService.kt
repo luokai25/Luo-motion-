@@ -90,15 +90,13 @@ class MotionService : LifecycleService() {
                 } catch (error: Exception) {
                     android.util.Log.e(TAG, "Unable to initialize hand tracking model", error)
                     androidx.core.content.ContextCompat.getMainExecutor(this).execute {
-                        trackingStatus = "Hand tracking failed to start: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}"
-                        stopMotion()
+                        stopMotion("Hand tracking failed: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}")
                     }
                 }
             }
         } catch (error: Exception) {
             android.util.Log.e(TAG, "Unable to start touchless tracking", error)
-            trackingStatus = "Activation failed: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}"
-            stopMotion()
+            stopMotion("Activation failed: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}")
         }
     }
 
@@ -118,8 +116,7 @@ class MotionService : LifecycleService() {
                 trackingStatus = "Camera running — show one hand to the camera"
             } catch (error: Exception) {
                 android.util.Log.e(TAG, "Camera binding failed", error)
-                trackingStatus = "Camera failed: ${error.localizedMessage ?: error.javaClass.simpleName}"
-                stopMotion()
+                stopMotion("Camera failed: ${error.localizedMessage ?: error.javaClass.simpleName}")
             }
         }, androidx.core.content.ContextCompat.getMainExecutor(this))
     }
@@ -182,9 +179,9 @@ class MotionService : LifecycleService() {
         }
     }
 
-    private fun stopMotion() {
+    private fun stopMotion(status: String = "Touchless mode is off") {
         isRunning = false
-        trackingStatus = "Touchless mode is off"
+        trackingStatus = status
         cameraProvider?.unbindAll()
         cameraProvider = null
         handLandmarker?.close()
