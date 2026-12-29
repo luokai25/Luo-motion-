@@ -26,9 +26,13 @@ import androidx.core.content.ContextCompat
 class MainActivity : ComponentActivity() {
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var quickTileTogglePending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        quickTileTogglePending = intent.getBooleanExtra(EXTRA_FROM_QUICK_TILE, false)
+        intent.removeExtra(EXTRA_FROM_QUICK_TILE)
+
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -43,18 +47,28 @@ class MainActivity : ComponentActivity() {
                 onToggle = ::toggleMotion
             )
         }
-        handleQuickTileIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        consumeQuickTileToggle()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleQuickTileIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_FROM_QUICK_TILE, false)) {
+            intent.removeExtra(EXTRA_FROM_QUICK_TILE)
+            quickTileTogglePending = true
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                window.decorView.post { consumeQuickTileToggle() }
+            }
+        }
     }
 
-    private fun handleQuickTileIntent(source: Intent?) {
-        if (source?.getBooleanExtra(EXTRA_FROM_QUICK_TILE, false) != true) return
-        source.removeExtra(EXTRA_FROM_QUICK_TILE)
+    private fun consumeQuickTileToggle() {
+        if (!quickTileTogglePending) return
+        quickTileTogglePending = false
         val cameraGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (!cameraGranted || !GestureAccessibilityService.isEnabled(this)) return
         toggleMotion(!MotionService.isRunning)
