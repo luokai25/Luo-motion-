@@ -55,9 +55,9 @@ object GestureInterpreter {
             return
         }
 
-        val now = nowMillis
         val hand = hands.first()
         if (hand.size < 21 || width <= 0 || height <= 0) return
+        val now = nowMillis
 
         if (isFist(hand)) {
             fistFrames++
@@ -65,19 +65,23 @@ object GestureInterpreter {
             pinchStart = null
             pinchLastPoint = null
             pinchWristAnchor = null
+            previousTwoY = null
+            previousZoom = null
             return
         }
         fistFrames = 0
 
         if (hands.size >= 2 && hands[1].size >= 21) {
-            val a = hands[0][8]
+            val a = hand[8]
             val b = hands[1][8]
             val distance = hypot(a.x - b.x, a.y - b.y)
-            val previous = previousZoom
-            if (previous != null && abs(distance - previous) > 0.035f && now - lastAction > 180) {
+            val anchorDistance = previousZoom
+            if (anchorDistance == null) {
+                previousZoom = distance
+            } else if (abs(distance - anchorDistance) > 0.06f && now - lastAction > 180) {
                 val pa = Point((1f - a.x) * width, a.y * height)
                 val pb = Point((1f - b.x) * width, b.y * height)
-                val delta = if (distance > previous) 65f else -65f
+                val delta = if (distance > anchorDistance) 65f else -65f
                 emit(
                     GestureCommand.MultiSwipe(
                         listOf(
@@ -87,12 +91,13 @@ object GestureInterpreter {
                         220L
                     )
                 )
+                previousZoom = distance
                 lastAction = now
             }
-            previousZoom = distance
             pinchStart = null
             pinchLastPoint = null
             pinchWristAnchor = null
+            previousTwoY = null
             return
         } else {
             previousZoom = null
@@ -119,12 +124,13 @@ object GestureInterpreter {
         if (two) {
             val centerY = (hand[8].y + hand[12].y) / 2f
             val centerX = (1f - (hand[8].x + hand[12].x) / 2f) * width
-            val screenY = centerY * height
             val previous = previousTwoY
-            if (previous != null) {
+            if (previous == null) {
+                previousTwoY = centerY
+            } else {
                 val deltaY = (centerY - previous) * height
-                if (abs(deltaY) > 12f && now - lastAction > 140) {
-                    val startY = screenY.coerceIn(30f, height - 30f)
+                if (abs(deltaY) > 28f && now - lastAction > 140) {
+                    val startY = (centerY * height).coerceIn(30f, height - 30f)
                     val endY = (startY + deltaY.coerceIn(-180f, 180f)).coerceIn(30f, height - 30f)
                     emit(
                         GestureCommand.MultiSwipe(
@@ -135,10 +141,10 @@ object GestureInterpreter {
                             240L
                         )
                     )
+                    previousTwoY = centerY
                     lastAction = now
                 }
             }
-            previousTwoY = centerY
             pinchStart = null
             pinchLastPoint = null
             pinchWristAnchor = null
