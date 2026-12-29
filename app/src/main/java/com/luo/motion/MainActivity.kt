@@ -1,0 +1,104 @@
+package com.luo.motion
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+
+class MainActivity : ComponentActivity() {
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        setContent {
+            LuoMotionScreen(
+                cameraGranted = { ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED },
+                accessibilityEnabled = { GestureAccessibilityService.isEnabled(this) },
+                onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
+                onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                onToggle = { active ->
+                    val serviceIntent = Intent(this, MotionService::class.java).setAction(if (active) MotionService.ACTION_START else MotionService.ACTION_STOP)
+                    if (active && Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(this, serviceIntent) else startService(serviceIntent)
+                }
+            )
+        }
+    }
+}
+private val Ink = Color(0xFF090B0F)
+private val Panel = Color(0xFF151920)
+private val Silver = Color(0xFFB7BEC8)
+private val Muted = Color(0xFF89929E)
+
+@Composable
+private fun LuoMotionScreen(cameraGranted: () -> Boolean, accessibilityEnabled: () -> Boolean, onRequestCamera: () -> Unit, onOpenAccessibility: () -> Unit, onToggle: (Boolean) -> Unit) {
+    var active by remember { mutableStateOf(MotionService.isRunning) }
+    var cameraOk by remember { mutableStateOf(cameraGranted()) }
+    var accessOk by remember { mutableStateOf(accessibilityEnabled()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            active = MotionService.isRunning
+            cameraOk = cameraGranted()
+            accessOk = accessibilityEnabled()
+            kotlinx.coroutines.delay(700)
+        }
+    }
+    MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Silver, onPrimary = Ink, onBackground = Color(0xFFF1F3F6), onSurface = Color(0xFFF1F3F6))) {
+        Column(Modifier.fillMaxSize().background(Ink).padding(horizontal = 24.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column { Text("LUO", fontSize = 13.sp, letterSpacing = 5.sp, color = Silver, fontWeight = FontWeight.Bold); Text("MOTION", fontSize = 25.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold) }
+                Surface(shape = CircleShape, color = if (active) Color(0xFF17372C) else Color(0xFF272C34)) { Text(if (active) "●  ACTIVE" else "○  OFF", color = if (active) Color(0xFF7DE0AE) else Silver, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            }
+            Spacer(Modifier.weight(1f))
+            Box(contentAlignment = Alignment.Center) {
+                Surface(shape = CircleShape, color = if (active) Color(0xFF182D28) else Color(0xFF171C23), modifier = Modifier.size(246.dp)) {}
+                Surface(shape = CircleShape, color = if (active) Color(0xFF29483D) else Color(0xFF252C35), modifier = Modifier.size(202.dp)) {}
+                Button(onClick = {
+                    cameraOk = cameraGranted(); accessOk = accessibilityEnabled()
+                    if (!cameraOk) onRequestCamera() else if (!accessOk) onOpenAccessibility() else onToggle(!active)
+                }, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = if (active) Color(0xFFB8C0CA) else Color(0xFF303944), contentColor = if (active) Ink else Color.White), modifier = Modifier.size(158.dp), contentPadding = PaddingValues(8.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (active) "TURN OFF" else "ACTIVATE", fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Touchless mode", fontSize = 10.sp, color = if (active) Color(0xFF34404A) else Silver)
+                    }
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+            Text(if (active) "Move your hand in front of the camera" else "Your phone, controlled by movement.", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            PermissionRow("Camera access", cameraOk, if (cameraOk) "Ready" else "Grant permission", onRequestCamera)
+            Spacer(Modifier.height(10.dp))
+            PermissionRow("Gesture access", accessOk, if (accessOk) "Enabled" else "Enable in Android Settings", onOpenAccessibility)
+            Spacer(Modifier.height(18.dp))
+            Text("Hand tracking runs locally. No video is uploaded.", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+@Composable
+private fun PermissionRow(title: String, ready: Boolean, action: String, onClick: () -> Unit) {
+    Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ready) "✓" else "○", color = if (ready) Color(0xFF7DE0AE) else Silver, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(12.dp)); Text(title, modifier = Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            TextButton(onClick = onClick) { Text(action, fontSize = 11.sp, color = Silver) }
+        }
+    }
+}
