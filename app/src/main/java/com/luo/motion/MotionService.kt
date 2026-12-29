@@ -33,12 +33,15 @@ class MotionService : LifecycleService() {
     private lateinit var analyzerExecutor: ExecutorService
     private val processing = AtomicBoolean(false)
     private var lastFrameTime = 0L
+
     override fun onCreate() { super.onCreate(); analyzerExecutor = Executors.newSingleThreadExecutor(); createNotificationChannel() }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) { ACTION_STOP -> stopMotion(); ACTION_START, null -> startMotion() }
         return START_NOT_STICKY
     }
+
     private fun startMotion() {
         if (isRunning) return
         try {
@@ -55,6 +58,7 @@ class MotionService : LifecycleService() {
             android.util.Log.e(TAG, "Unable to start touchless tracking", error)
         }
     }
+
     private fun bindCamera() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
@@ -66,23 +70,32 @@ class MotionService : LifecycleService() {
             } catch (error: Exception) { android.util.Log.e(TAG, "Camera binding failed", error); stopMotion() }
         }, androidx.core.content.ContextCompat.getMainExecutor(this))
     }
+
     private fun analyze(image: ImageProxy) {
         if (!processing.compareAndSet(false, true)) { image.close(); return }
         try {
-            val buffer = image.planes.first().buffer; buffer.rewind()
-            val raw = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888); raw.copyPixelsFromBuffer(buffer)
+            val plane = image.planes.first()
+            val buffer = plane.buffer
+            buffer.rewind()
+            val paddedWidth = image.width + (plane.rowStride - plane.pixelStride * image.width) / plane.pixelStride
+            val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+            padded.copyPixelsFromBuffer(buffer)
+            val raw = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+            padded.recycle()
             val rotation = image.imageInfo.rotationDegrees
             val bitmap = if (rotation == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true).also { raw.recycle() }
             val mpImage = BitmapImageBuilder(bitmap).build()
             val timestamp = SystemClock.uptimeMillis().coerceAtLeast(lastFrameTime + 1); lastFrameTime = timestamp
-            handLandmarker?.detectForVideo(mpImage, timestamp)?.let { processResult(it, bitmap.width, bitmap.height) }
+            handLandmarker?.detectForVideo(mpImage, timestamp)?.let { processResult(it) }
             bitmap.recycle()
         } catch (error: Exception) { android.util.Log.w(TAG, "Frame processing skipped", error) }
         finally { image.close(); processing.set(false) }
     }
-    private fun processResult(result: HandLandmarkerResult, width: Int, height: Int) {
+
+    private fun processResult(result: HandLandmarkerResult) {
         val hands = result.landmarks().map { points -> points.map { Point(it.x(), it.y()) } }
-        GestureInterpreter.process(hands, width, height) { command ->
+        val metrics = resources.displayMetrics
+        GestureInterpreter.process(hands, metrics.widthPixels, metrics.heightPixels) { command ->
             when (command) {
                 is GestureCommand.Cursor -> GestureAccessibilityService.current?.showCursor(command.x, command.y, true)
                 is GestureCommand.Tap -> GestureAccessibilityService.current?.tap(command.x, command.y)
@@ -92,25 +105,31 @@ class MotionService : LifecycleService() {
             }
         }
     }
+
     private fun stopMotion() {
         isRunning = false; cameraProvider?.unbindAll(); cameraProvider = null
         handLandmarker?.close(); handLandmarker = null; GestureInterpreter.reset()
         stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
     }
+
     private fun buildNotification(): Notification {
         val stopPending = PendingIntent.getService(this, 11, Intent(this, MotionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val openPending = PendingIntent.getActivity(this, 12, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID).setSmallIcon(R.drawable.ic_motion_tile).setContentTitle("Luo Motion is active").setContentText("Hand tracking is running on this device").setContentIntent(openPending).setOngoing(true).addAction(0, "DEACTIVATE", stopPending).setCategory(NotificationCompat.CATEGORY_SERVICE).build()
     }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL_ID, "Luo Motion", NotificationManager.IMPORTANCE_LOW).apply { description = "Shows when touchless control is active." })
     }
+
     override fun onDestroy() {
         isRunning = false; cameraProvider?.unbindAll(); handLandmarker?.close()
         if (::analyzerExecutor.isInitialized) analyzerExecutor.shutdown()
         super.onDestroy()
     }
+
     override fun onBind(intent: Intent): IBinder? { super.onBind(intent); return null }
+
     companion object {
         const val ACTION_START = "com.luo.motion.START"
         const val ACTION_STOP = "com.luo.motion.STOP"
