@@ -54,7 +54,7 @@ class MotionService : LifecycleService() {
         if (isRunning) return
         try {
             val notification = buildNotification()
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 30) {
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
@@ -236,13 +236,11 @@ class MotionService : LifecycleService() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Luo Motion", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shows when touchless control is active."
-                }
-            )
-        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Luo Motion", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Shows when touchless control is active."
+            }
+        )
     }
 
     override fun onDestroy() {
