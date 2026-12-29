@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
         val serviceIntent = Intent(this, MotionService::class.java)
             .setAction(if (active) MotionService.ACTION_START else MotionService.ACTION_STOP)
         try {
-            if (active && Build.VERSION.SDK_INT >= 26) {
+            if (active) {
                 ContextCompat.startForegroundService(this, serviceIntent)
             } else {
                 startService(serviceIntent)
