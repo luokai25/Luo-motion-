@@ -29,6 +29,25 @@ class GestureInterpreterTest {
         assertEquals(1, commands.count { it is GestureCommand.Tap })
     }
 
+    @Test fun movingPinchAndReleaseEmitsSwipeInsteadOfTap() {
+        val commands = mutableListOf<GestureCommand>()
+        val first = handBase().toMutableList().apply {
+            this[8] = Point(0.50f, 0.20f)
+            this[6] = Point(0.50f, 0.38f)
+            this[4] = Point(0.51f, 0.22f)
+        }
+        GestureInterpreter.process(listOf(first), 1080, 2400, 500L) { commands += it }
+        val moved = first.map { Point(it.x - 0.10f, it.y) }.toMutableList().apply {
+            this[4] = Point(0.41f, 0.22f)
+            this[8] = Point(0.40f, 0.20f)
+        }
+        GestureInterpreter.process(listOf(moved), 1080, 2400, 540L) { commands += it }
+        val released = moved.toMutableList().apply { this[4] = Point(0.20f, 0.50f) }
+        GestureInterpreter.process(listOf(released), 1080, 2400, 620L) { commands += it }
+        assertEquals(1, commands.count { it is GestureCommand.Swipe })
+        assertEquals(0, commands.count { it is GestureCommand.Tap })
+    }
+
     @Test fun losingHandDuringPinchDoesNotCreateAccidentalTap() {
         val commands = mutableListOf<GestureCommand>()
         val pinched = handBase().toMutableList().apply {
