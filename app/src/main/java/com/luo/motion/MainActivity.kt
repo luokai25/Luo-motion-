@@ -187,7 +187,16 @@ private fun LuoMotionScreen(
             Spacer(Modifier.height(10.dp))
             PermissionRow("Gesture access", accessOk, if (accessOk) "Enabled" else "Enable in Android Settings", onOpenAccessibility)
             Spacer(Modifier.height(18.dp))
-            Text("Hand tracking runs locally. No video is uploaded.", color = Muted, fontSize = 11.sp)
+            Text("PRIVACY & PERMISSIONS", color = Silver, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Camera: used only while Touchless mode is active. Hand tracking runs on this phone; video is not uploaded. " +
+                    "Gesture access: lets Luo Motion send taps, swipes and scroll gestures in other apps. " +
+                    "It does not retrieve or read on-screen text or window content. You can turn either permission off in Android Settings.",
+                color = Muted,
+                fontSize = 10.sp,
+                lineHeight = 15.sp
+            )
         }
     }
 }
