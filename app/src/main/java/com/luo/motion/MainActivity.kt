@@ -105,13 +105,15 @@ private fun LuoMotionScreen(
     var active by remember { mutableStateOf(MotionService.isRunning) }
     var cameraOk by remember { mutableStateOf(cameraGranted()) }
     var accessOk by remember { mutableStateOf(accessibilityEnabled()) }
+    var trackingStatus by remember { mutableStateOf(MotionService.trackingStatus) }
 
     LaunchedEffect(Unit) {
         while (true) {
             active = MotionService.isRunning
             cameraOk = cameraGranted()
             accessOk = accessibilityEnabled()
-            kotlinx.coroutines.delay(700)
+            trackingStatus = MotionService.trackingStatus
+            kotlinx.coroutines.delay(500)
         }
     }
 
@@ -176,9 +178,18 @@ private fun LuoMotionScreen(
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(20.dp))
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Text("LIVE STATUS", color = Silver, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(if (active) trackingStatus else "Ready when you are. Activate touchless mode to start the front camera.", color = if (active && trackingStatus.startsWith("Hand detected")) Color(0xFF7DE0AE) else Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    if (active && !accessOk) Text("Enable Luo Motion gesture control in Android Accessibility settings.", color = Color(0xFFFFB86B), fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
             Text(
-                if (active) "Move your hand in front of the camera" else "Your phone, controlled by movement.",
+                if (active) "Try: point with index finger • pinch thumb + index to tap" else "Your phone, controlled by movement.",
                 color = Muted,
                 fontSize = 13.sp
             )
