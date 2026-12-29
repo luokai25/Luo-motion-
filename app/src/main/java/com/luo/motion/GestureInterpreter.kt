@@ -78,7 +78,7 @@ object GestureInterpreter {
             val anchorDistance = previousZoom
             if (anchorDistance == null) {
                 previousZoom = distance
-            } else if (abs(distance - anchorDistance) > 0.06f && now - lastAction > 180) {
+            } else if (abs(distance - anchorDistance) > 0.06f && now - lastAction > 240) {
                 val pa = Point((1f - a.x) * width, a.y * height)
                 val pb = Point((1f - b.x) * width, b.y * height)
                 val delta = if (distance > anchorDistance) 65f else -65f
@@ -135,7 +135,7 @@ object GestureInterpreter {
                 previousTwoY = centerY
             } else {
                 val deltaY = (centerY - previous) * height
-                if (abs(deltaY) > 28f && now - lastAction > 140) {
+                if (abs(deltaY) > 28f && now - lastAction > 260) {
                     val startY = (centerY * height).coerceIn(30f, height - 30f)
                     val endY = (startY + deltaY.coerceIn(-180f, 180f)).coerceIn(30f, height - 30f)
                     emit(
