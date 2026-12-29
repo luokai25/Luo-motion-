@@ -54,7 +54,10 @@ class MainActivity : ComponentActivity() {
                 cameraGranted = { ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED },
                 accessibilityEnabled = { GestureAccessibilityService.isEnabled(this) },
                 onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
-                onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                onOpenAccessibility = {
+                    activateAfterAccessibility = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
                 onToggle = ::toggleMotion
             )
         }
@@ -95,10 +98,14 @@ class MainActivity : ComponentActivity() {
     private fun toggleMotion(active: Boolean) {
         val serviceIntent = Intent(this, MotionService::class.java)
             .setAction(if (active) MotionService.ACTION_START else MotionService.ACTION_STOP)
-        if (active && Build.VERSION.SDK_INT >= 26) {
-            ContextCompat.startForegroundService(this, serviceIntent)
-        } else {
-            startService(serviceIntent)
+        try {
+            if (active && Build.VERSION.SDK_INT >= 26) {
+                ContextCompat.startForegroundService(this, serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        } catch (error: Exception) {
+            MotionService.reportStartupFailure("Could not start touchless mode: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}")
         }
     }
 
