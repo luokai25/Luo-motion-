@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import kotlin.math.roundToInt
+import java.lang.ref.WeakReference
 
 class GestureAccessibilityService : AccessibilityService() {
     private var wm: WindowManager? = null
@@ -25,7 +26,7 @@ class GestureAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        current = this
+        currentReference = WeakReference(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         screenWidth = resources.displayMetrics.widthPixels
         screenHeight = resources.displayMetrics.heightPixels
@@ -87,15 +88,15 @@ class GestureAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        current = null
+        if (current === this) currentReference = null
         try { cursor?.let { wm?.removeView(it) } } catch (_: Exception) { }
         cursor = null
         super.onDestroy()
     }
 
     companion object {
-        @Volatile var current: GestureAccessibilityService? = null
-            private set
+        @Volatile private var currentReference: WeakReference<GestureAccessibilityService>? = null
+        val current: GestureAccessibilityService? get() = currentReference?.get()
 
         fun isEnabled(context: Context): Boolean {
             val expected = context.packageName + "/" + GestureAccessibilityService::class.java.name
