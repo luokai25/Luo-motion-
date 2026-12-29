@@ -34,11 +34,18 @@ class MotionService : LifecycleService() {
     private val processing = AtomicBoolean(false)
     private var lastFrameTime = 0L
 
-    override fun onCreate() { super.onCreate(); analyzerExecutor = Executors.newSingleThreadExecutor(); createNotificationChannel() }
+    override fun onCreate() {
+        super.onCreate()
+        analyzerExecutor = Executors.newSingleThreadExecutor()
+        createNotificationChannel()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        when (intent?.action) { ACTION_STOP -> stopMotion(); ACTION_START, null -> startMotion() }
+        when (intent?.action) {
+            ACTION_STOP -> stopMotion()
+            ACTION_START, null -> startMotion()
+        }
         return START_NOT_STICKY
     }
 
@@ -46,16 +53,27 @@ class MotionService : LifecycleService() {
         if (isRunning) return
         try {
             val notification = buildNotification()
-            if (Build.VERSION.SDK_INT >= 29) ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA) else startForeground(NOTIFICATION_ID, notification)
+            if (Build.VERSION.SDK_INT >= 29) {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
             isRunning = true
-            handLandmarker = HandLandmarker.createFromOptions(this, HandLandmarker.HandLandmarkerOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
-                .setRunningMode(RunningMode.VIDEO).setNumHands(2)
-                .setMinHandDetectionConfidence(0.55f).setMinHandPresenceConfidence(0.55f).setMinTrackingConfidence(0.5f).build())
+            handLandmarker = HandLandmarker.createFromOptions(
+                this,
+                HandLandmarker.HandLandmarkerOptions.builder()
+                    .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+                    .setRunningMode(RunningMode.VIDEO)
+                    .setNumHands(2)
+                    .setMinHandDetectionConfidence(0.55f)
+                    .setMinHandPresenceConfidence(0.55f)
+                    .setMinTrackingConfidence(0.5f)
+                    .build()
+            )
             bindCamera()
         } catch (error: Exception) {
-            isRunning = false; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             android.util.Log.e(TAG, "Unable to start touchless tracking", error)
+            stopMotion()
         }
     }
 
@@ -63,16 +81,27 @@ class MotionService : LifecycleService() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             try {
-                val provider = future.get(); cameraProvider = provider
-                val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
+                val provider = future.get()
+                cameraProvider = provider
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                    .build()
                 analysis.setAnalyzer(analyzerExecutor) { analyze(it) }
-                provider.unbindAll(); provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
-            } catch (error: Exception) { android.util.Log.e(TAG, "Camera binding failed", error); stopMotion() }
+                provider.unbindAll()
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
+            } catch (error: Exception) {
+                android.util.Log.e(TAG, "Camera binding failed", error)
+                stopMotion()
+            }
         }, androidx.core.content.ContextCompat.getMainExecutor(this))
     }
 
     private fun analyze(image: ImageProxy) {
-        if (!processing.compareAndSet(false, true)) { image.close(); return }
+        if (!processing.compareAndSet(false, true)) {
+            image.close()
+            return
+        }
         try {
             val plane = image.planes.first()
             val buffer = plane.buffer
@@ -80,16 +109,34 @@ class MotionService : LifecycleService() {
             val paddedWidth = image.width + (plane.rowStride - plane.pixelStride * image.width) / plane.pixelStride
             val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
             padded.copyPixelsFromBuffer(buffer)
-            val raw = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-            padded.recycle()
+
+            // Bitmap.createBitmap may return the source itself when the crop is the full bitmap.
+            // Do not recycle that object before MediaPipe has consumed it.
+            val raw = if (paddedWidth == image.width) {
+                padded
+            } else {
+                Bitmap.createBitmap(padded, 0, 0, image.width, image.height).also { padded.recycle() }
+            }
+
             val rotation = image.imageInfo.rotationDegrees
-            val bitmap = if (rotation == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true).also { raw.recycle() }
+            val bitmap = if (rotation == 0) {
+                raw
+            } else {
+                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
+                    .also { raw.recycle() }
+            }
+
             val mpImage = BitmapImageBuilder(bitmap).build()
-            val timestamp = SystemClock.uptimeMillis().coerceAtLeast(lastFrameTime + 1); lastFrameTime = timestamp
+            val timestamp = SystemClock.uptimeMillis().coerceAtLeast(lastFrameTime + 1)
+            lastFrameTime = timestamp
             handLandmarker?.detectForVideo(mpImage, timestamp)?.let { processResult(it) }
             bitmap.recycle()
-        } catch (error: Exception) { android.util.Log.w(TAG, "Frame processing skipped", error) }
-        finally { image.close(); processing.set(false) }
+        } catch (error: Exception) {
+            android.util.Log.w(TAG, "Frame processing skipped", error)
+        } finally {
+            image.close()
+            processing.set(false)
+        }
     }
 
     private fun processResult(result: HandLandmarkerResult) {
@@ -107,28 +154,60 @@ class MotionService : LifecycleService() {
     }
 
     private fun stopMotion() {
-        isRunning = false; cameraProvider?.unbindAll(); cameraProvider = null
-        handLandmarker?.close(); handLandmarker = null; GestureInterpreter.reset()
-        stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+        isRunning = false
+        cameraProvider?.unbindAll()
+        cameraProvider = null
+        handLandmarker?.close()
+        handLandmarker = null
+        GestureInterpreter.reset()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun buildNotification(): Notification {
-        val stopPending = PendingIntent.getService(this, 11, Intent(this, MotionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val openPending = PendingIntent.getActivity(this, 12, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL_ID).setSmallIcon(R.drawable.ic_motion_tile).setContentTitle("Luo Motion is active").setContentText("Hand tracking is running on this device").setContentIntent(openPending).setOngoing(true).addAction(0, "DEACTIVATE", stopPending).setCategory(NotificationCompat.CATEGORY_SERVICE).build()
+        val stopPending = PendingIntent.getService(
+            this, 11, Intent(this, MotionService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val openPending = PendingIntent.getActivity(
+            this, 12, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_motion_tile)
+            .setContentTitle("Luo Motion is active")
+            .setContentText("Hand tracking is running on this device")
+            .setContentIntent(openPending)
+            .setOngoing(true)
+            .addAction(0, "DEACTIVATE", stopPending)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL_ID, "Luo Motion", NotificationManager.IMPORTANCE_LOW).apply { description = "Shows when touchless control is active." })
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Luo Motion", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Shows when touchless control is active."
+                }
+            )
+        }
     }
 
     override fun onDestroy() {
-        isRunning = false; cameraProvider?.unbindAll(); handLandmarker?.close()
+        isRunning = false
+        cameraProvider?.unbindAll()
+        cameraProvider = null
+        handLandmarker?.close()
+        handLandmarker = null
         if (::analyzerExecutor.isInitialized) analyzerExecutor.shutdown()
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent): IBinder? { super.onBind(intent); return null }
+    override fun onBind(intent: Intent): IBinder? {
+        super.onBind(intent)
+        return null
+    }
 
     companion object {
         const val ACTION_START = "com.luo.motion.START"
@@ -136,7 +215,9 @@ class MotionService : LifecycleService() {
         private const val CHANNEL_ID = "luo_motion_active"
         private const val NOTIFICATION_ID = 4102
         private const val TAG = "LuoMotion"
-        @Volatile var isRunning: Boolean = false
+
+        @Volatile
+        var isRunning: Boolean = false
             private set
     }
 }
