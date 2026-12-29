@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -33,6 +35,12 @@ class MotionService : LifecycleService() {
     private var handLandmarker: HandLandmarker? = null
     private lateinit var analyzerExecutor: ExecutorService
     private val processing = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val startupWatchdog = Runnable {
+        if (isRunning && (trackingStatus.startsWith("Preparing") || trackingStatus.startsWith("Starting camera"))) {
+            stopMotion("Activation timed out. Camera or hand tracking did not become ready. Please try again.")
+        }
+    }
     private val landmarkerLock = Any()
     private var lastFrameTime = 0L
 
@@ -62,6 +70,8 @@ class MotionService : LifecycleService() {
             }
             isRunning = true
             trackingStatus = "Preparing hand tracking…"
+            mainHandler.removeCallbacks(startupWatchdog)
+            mainHandler.postDelayed(startupWatchdog, 25_000L)
             // MediaPipe model initialization can be expensive. Keep it off the main
             // thread so activation does not freeze or destabilize the launcher UI.
             analyzerExecutor.execute {
@@ -83,7 +93,10 @@ class MotionService : LifecycleService() {
                     }
                     handLandmarker = landmarker
                     androidx.core.content.ContextCompat.getMainExecutor(this).execute {
-                        if (isRunning) bindCamera()
+                        if (isRunning) {
+                            trackingStatus = "Starting camera…"
+                            bindCamera()
+                        }
                         else {
                             handLandmarker?.close()
                             handLandmarker = null
@@ -197,6 +210,7 @@ class MotionService : LifecycleService() {
     }
 
     private fun stopMotion(status: String = "Touchless mode is off") {
+        mainHandler.removeCallbacks(startupWatchdog)
         isRunning = false
         trackingStatus = status
         cameraProvider?.unbindAll()
@@ -245,6 +259,7 @@ class MotionService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(startupWatchdog)
         isRunning = false
         cameraProvider?.unbindAll()
         cameraProvider = null
