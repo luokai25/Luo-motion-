@@ -264,5 +264,10 @@ class MotionService : LifecycleService() {
         @Volatile
         var trackingStatus: String = "Touchless mode is off"
             private set
+
+        fun reportStartupFailure(message: String) {
+            trackingStatus = message
+            isRunning = false
+        }
     }
 }
