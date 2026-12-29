@@ -24,7 +24,18 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
-    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var activateAfterAccessibility = false
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            activateAfterAccessibility = true
+            if (GestureAccessibilityService.isEnabled(this)) {
+                activateAfterAccessibility = false
+                toggleMotion(true)
+            } else {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+    }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private var quickTileTogglePending = false
 
