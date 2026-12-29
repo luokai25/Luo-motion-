@@ -247,7 +247,18 @@ class MotionService : LifecycleService() {
         isRunning = false
         cameraProvider?.unbindAll()
         cameraProvider = null
-        if (::analyzerExecutor.isInitialized) {
+        if (::analyzerExecutor.isInitialized && !analyzerExecutor.isShutdown) {
+            // Drain any in-flight frame before releasing the native MediaPipe task.
+            try {
+                analyzerExecutor.execute {
+                    synchronized(landmarkerLock) {
+                        handLandmarker?.close()
+                        handLandmarker = null
+                    }
+                }
+            } catch (error: java.util.concurrent.RejectedExecutionException) {
+                android.util.Log.w(TAG, "Analyzer executor already stopped during cleanup", error)
+            }
             analyzerExecutor.shutdown()
         }
         super.onDestroy()
