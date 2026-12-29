@@ -95,7 +95,45 @@ class MotionService : LifecycleService() {
 
     private fun initializeHandTracking() {
         // Keep MediaPipe initialization off the main thread.
-        ${executor}
+        analyzerExecutor.execute {
+            try {
+                val landmarker = HandLandmarker.createFromOptions(
+                    applicationContext,
+                    HandLandmarker.HandLandmarkerOptions.builder()
+                        .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+                        .setRunningMode(RunningMode.VIDEO)
+                        .setNumHands(2)
+                        .setMinHandDetectionConfidence(0.55f)
+                        .setMinHandPresenceConfidence(0.55f)
+                        .setMinTrackingConfidence(0.5f)
+                        .build()
+                )
+                if (!isRunning) {
+                    landmarker.close()
+                    return@execute
+                }
+                handLandmarker = landmarker
+                androidx.core.content.ContextCompat.getMainExecutor(this).execute {
+                    if (isRunning) {
+                        trackingStatus = "Starting camera…"
+                        bindCamera()
+                    } else {
+                        handLandmarker?.close()
+                        handLandmarker = null
+                    }
+                }
+            } catch (error: LinkageError) {
+                android.util.Log.e(TAG, "MediaPipe native runtime could not be loaded", error)
+                androidx.core.content.ContextCompat.getMainExecutor(this).execute {
+                    stopMotion("MediaPipe native runtime failed: ${error.javaClass.simpleName}")
+                }
+            } catch (error: Exception) {
+                android.util.Log.e(TAG, "Unable to initialize hand tracking model", error)
+                androidx.core.content.ContextCompat.getMainExecutor(this).execute {
+                    stopMotion("Hand tracking failed: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "no details"}")
+                }
+            }
+        }
     }
 
     private fun bindCamera() {
