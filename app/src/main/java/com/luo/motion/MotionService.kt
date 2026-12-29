@@ -59,6 +59,7 @@ class MotionService : LifecycleService() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             isRunning = true
+            trackingStatus = "Starting camera and hand tracking…"
             handLandmarker = HandLandmarker.createFromOptions(
                 this,
                 HandLandmarker.HandLandmarkerOptions.builder()
@@ -90,8 +91,10 @@ class MotionService : LifecycleService() {
                 analysis.setAnalyzer(analyzerExecutor) { analyze(it) }
                 provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
+                trackingStatus = "Camera running — show one hand to the camera"
             } catch (error: Exception) {
                 android.util.Log.e(TAG, "Camera binding failed", error)
+                trackingStatus = "Camera failed: ${error.localizedMessage ?: error.javaClass.simpleName}"
                 stopMotion()
             }
         }, androidx.core.content.ContextCompat.getMainExecutor(this))
@@ -141,6 +144,8 @@ class MotionService : LifecycleService() {
 
     private fun processResult(result: HandLandmarkerResult) {
         val hands = result.landmarks().map { points -> points.map { Point(it.x(), it.y()) } }
+        trackingStatus = if (hands.isEmpty()) "Searching for a hand — keep it visible and well lit" else "Hand detected (${hands.size}) — point with your index finger or pinch to tap"
+        if (GestureAccessibilityService.current == null) trackingStatus = "Hand detected, but Android gesture access is not connected. Re-enable Luo Motion in Accessibility settings."
         val metrics = resources.displayMetrics
         GestureInterpreter.process(hands, metrics.widthPixels, metrics.heightPixels) { command ->
             when (command) {
@@ -155,6 +160,7 @@ class MotionService : LifecycleService() {
 
     private fun stopMotion() {
         isRunning = false
+        trackingStatus = "Touchless mode is off"
         cameraProvider?.unbindAll()
         cameraProvider = null
         handLandmarker?.close()
@@ -218,6 +224,10 @@ class MotionService : LifecycleService() {
 
         @Volatile
         var isRunning: Boolean = false
+            private set
+
+        @Volatile
+        var trackingStatus: String = "Touchless mode is off"
             private set
     }
 }
