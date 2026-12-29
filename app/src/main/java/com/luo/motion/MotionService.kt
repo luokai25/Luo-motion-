@@ -165,7 +165,13 @@ class MotionService : LifecycleService() {
 
     private fun processResult(result: HandLandmarkerResult) {
         val hands = result.landmarks().map { points -> points.map { Point(it.x(), it.y()) } }
-        trackingStatus = if (hands.isEmpty()) "Searching for a hand — keep it visible and well lit" else "Hand detected (${hands.size}) — point with your index finger or pinch to tap"
+        if (hands.isEmpty()) {
+            trackingStatus = "Searching for a hand — keep it visible and well lit"
+            // Do not leave a stale pointer on screen after tracking is lost.
+            GestureAccessibilityService.current?.showCursor(0f, 0f, false)
+        } else {
+            trackingStatus = "Hand detected (${hands.size}) — point with your index finger or pinch to tap"
+        }
         if (GestureAccessibilityService.current == null) trackingStatus = "Hand detected, but Android gesture access is not connected. Re-enable Luo Motion in Accessibility settings."
         val metrics = resources.displayMetrics
         GestureInterpreter.process(hands, metrics.widthPixels, metrics.heightPixels) { command ->
