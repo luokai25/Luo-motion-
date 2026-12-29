@@ -110,9 +110,12 @@ object GestureInterpreter {
         val middleUp = hand[12].y < hand[10].y - 0.015f
         val ringUp = hand[16].y < hand[14].y - 0.015f
         val pinkyUp = hand[20].y < hand[18].y - 0.015f
-        val two = indexUp && middleUp && !ringUp && !pinkyUp
-        val one = indexUp && !middleUp && !ringUp && !pinkyUp
-        val pinch = hypot(hand[4].x - hand[8].x, hand[4].y - hand[8].y) < 0.055f
+        // Scale pinch distance to the users palm so the gesture works at different camera distances.
+        val palmScale = hypot(hand[0].x - hand[9].x, hand[0].y - hand[9].y).coerceAtLeast(0.08f)
+        val pinchDistance = hypot(hand[4].x - hand[8].x, hand[4].y - hand[8].y)
+        val pinch = pinchDistance / palmScale < 0.38f
+        val two = indexUp && middleUp && !ringUp
+        val one = indexUp && !middleUp
 
         val x = (1f - hand[8].x).coerceIn(0f, 1f) * width
         val y = hand[8].y.coerceIn(0f, 1f) * height
