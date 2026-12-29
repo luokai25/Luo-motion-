@@ -63,6 +63,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         consumeQuickTileToggle()
+        if (activateAfterAccessibility &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            GestureAccessibilityService.isEnabled(this)
+        ) {
+            activateAfterAccessibility = false
+            toggleMotion(true)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
