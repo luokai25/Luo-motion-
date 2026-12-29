@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.LifecycleService
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -140,7 +141,7 @@ class MotionService : LifecycleService() {
             val buffer = plane.buffer
             buffer.rewind()
             val paddedWidth = image.width + (plane.rowStride - plane.pixelStride * image.width) / plane.pixelStride
-            val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+            val padded = createBitmap(paddedWidth, image.height)
             padded.copyPixelsFromBuffer(buffer)
 
             // Bitmap.createBitmap may return the source itself when the crop is the full bitmap.
