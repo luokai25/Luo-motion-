@@ -72,7 +72,7 @@ class MotionService : LifecycleService() {
             trackingStatus = "Preparing hand tracking…"
             gestureStatus = "Waiting for your first gesture"
             mainHandler.removeCallbacks(startupWatchdog)
-            mainHandler.postDelayed(startupWatchdog, 25_000L)
+            mainHandler.postDelayed(startupWatchdog, 45_000L)
             awaitAccessibilityAndStart(0)
         } catch (error: Exception) {
             android.util.Log.e(TAG, "Unable to start touchless tracking", error)
