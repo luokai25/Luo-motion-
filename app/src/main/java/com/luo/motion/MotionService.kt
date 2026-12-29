@@ -129,6 +129,7 @@ class MotionService : LifecycleService() {
             image.close()
             return
         }
+        var frameBitmap: Bitmap? = null
         try {
             val plane = image.planes.first()
             val buffer = plane.buffer
@@ -138,31 +139,25 @@ class MotionService : LifecycleService() {
             padded.copyPixelsFromBuffer(buffer)
 
             // Bitmap.createBitmap may return the source itself when the crop is the full bitmap.
-            // Do not recycle that object before MediaPipe has consumed it.
-            val raw = if (paddedWidth == image.width) {
-                padded
-            } else {
+            val raw = if (paddedWidth == image.width) padded else {
                 Bitmap.createBitmap(padded, 0, 0, image.width, image.height).also { padded.recycle() }
             }
-
             val rotation = image.imageInfo.rotationDegrees
-            val bitmap = if (rotation == 0) {
-                raw
-            } else {
+            frameBitmap = if (rotation == 0) raw else {
                 Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
                     .also { raw.recycle() }
             }
 
-            val mpImage = BitmapImageBuilder(bitmap).build()
+            val mpImage = BitmapImageBuilder(frameBitmap!!).build()
             val timestamp = SystemClock.uptimeMillis().coerceAtLeast(lastFrameTime + 1)
             lastFrameTime = timestamp
             synchronized(landmarkerLock) {
                 if (isRunning) handLandmarker?.detectForVideo(mpImage, timestamp)?.let { processResult(it) }
             }
-            bitmap.recycle()
         } catch (error: Exception) {
             android.util.Log.w(TAG, "Frame processing skipped", error)
         } finally {
+            frameBitmap?.takeUnless { it.isRecycled }?.recycle()
             image.close()
             processing.set(false)
         }
