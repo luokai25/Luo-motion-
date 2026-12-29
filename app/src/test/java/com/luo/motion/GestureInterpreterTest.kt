@@ -86,6 +86,16 @@ class GestureInterpreterTest {
         assertTrue(scroll.paths.all { (start, _) -> start.y > 500f && start.y < 1500f })
     }
 
+    @Test fun scrollGesturesAreDebouncedBeyondTheirDispatchDuration() {
+        val commands = mutableListOf<GestureCommand>()
+        GestureInterpreter.process(listOf(twoFingerHand(0.50f)), 1000, 2000, 500L) { commands += it }
+        GestureInterpreter.process(listOf(twoFingerHand(0.57f)), 1000, 2000, 700L) { commands += it }
+        GestureInterpreter.process(listOf(twoFingerHand(0.64f)), 1000, 2000, 800L) { commands += it }
+        assertEquals(1, commands.count { it is GestureCommand.MultiSwipe })
+        GestureInterpreter.process(listOf(twoFingerHand(0.64f)), 1000, 2000, 1000L) { commands += it }
+        assertEquals(2, commands.count { it is GestureCommand.MultiSwipe })
+    }
+
     @Test fun twoHandsMovingApartEmitsZoomGesture() {
         val commands = mutableListOf<GestureCommand>()
         GestureInterpreter.process(listOf(pointingHandAt(0.35f), pointingHandAt(0.65f)), 1000, 2000, 500L) { commands += it }
