@@ -70,6 +70,7 @@ class MotionService : LifecycleService() {
             }
             isRunning = true
             trackingStatus = "Preparing hand tracking…"
+            gestureStatus = "Waiting for your first gesture"
             mainHandler.removeCallbacks(startupWatchdog)
             mainHandler.postDelayed(startupWatchdog, 25_000L)
             // MediaPipe model initialization can be expensive. Keep it off the main
@@ -299,6 +300,14 @@ class MotionService : LifecycleService() {
         @Volatile
         var trackingStatus: String = "Touchless mode is off"
             private set
+
+        @Volatile
+        var gestureStatus: String = "No gesture sent yet"
+            private set
+
+        fun reportGestureStatus(message: String) {
+            gestureStatus = message
+        }
 
         fun reportStartupFailure(message: String) {
             trackingStatus = message
