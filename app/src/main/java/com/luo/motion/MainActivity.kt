@@ -131,7 +131,7 @@ private fun LuoMotionScreen(
     var cameraOk by remember { mutableStateOf(cameraGranted()) }
     var accessOk by remember { mutableStateOf(accessibilityEnabled()) }
     var trackingStatus by remember { mutableStateOf(MotionService.trackingStatus) }
-    val hasFailure = !active && (trackingStatus.startsWith("Activation failed") || trackingStatus.startsWith("Camera failed") || trackingStatus.startsWith("Hand tracking failed"))
+    val hasFailure = !active && (trackingStatus.contains("failed", ignoreCase = true) || trackingStatus.startsWith("Could not start"))
 
     LaunchedEffect(Unit) {
         while (true) {
