@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
             LuoMotionScreen(
                 cameraGranted = { ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED },
                 accessibilityEnabled = { GestureAccessibilityService.isEnabled(this) },
+                accessibilityConnected = { GestureAccessibilityService.current != null },
                 onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
                 onOpenAccessibility = {
                     activateAfterAccessibility = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -123,6 +124,7 @@ private val Muted = Color(0xFF89929E)
 private fun LuoMotionScreen(
     cameraGranted: () -> Boolean,
     accessibilityEnabled: () -> Boolean,
+    accessibilityConnected: () -> Boolean,
     onRequestCamera: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onToggle: (Boolean) -> Unit
@@ -130,6 +132,7 @@ private fun LuoMotionScreen(
     var active by remember { mutableStateOf(MotionService.isRunning) }
     var cameraOk by remember { mutableStateOf(cameraGranted()) }
     var accessOk by remember { mutableStateOf(accessibilityEnabled()) }
+    var accessConnected by remember { mutableStateOf(accessibilityConnected()) }
     var trackingStatus by remember { mutableStateOf(MotionService.trackingStatus) }
     var gestureStatus by remember { mutableStateOf(MotionService.gestureStatus) }
     val hasFailure = !active && (trackingStatus.contains("failed", ignoreCase = true) || trackingStatus.startsWith("Could not start"))
@@ -139,6 +142,7 @@ private fun LuoMotionScreen(
             active = MotionService.isRunning
             cameraOk = cameraGranted()
             accessOk = accessibilityEnabled()
+            accessConnected = accessibilityConnected()
             trackingStatus = MotionService.trackingStatus
             gestureStatus = MotionService.gestureStatus
             kotlinx.coroutines.delay(500)
@@ -225,7 +229,7 @@ private fun LuoMotionScreen(
             Spacer(Modifier.weight(1f))
             PermissionRow("Camera access", cameraOk, if (cameraOk) "Ready" else "Grant permission", onRequestCamera)
             Spacer(Modifier.height(10.dp))
-            PermissionRow("Gesture access", accessOk, if (accessOk) "Enabled" else "Enable in Android Settings", onOpenAccessibility)
+            PermissionRow("Gesture access", accessOk && accessConnected, when { !accessOk -> "Enable in Android Settings"; accessConnected -> "Connected"; else -> "Reconnect service" }, onOpenAccessibility)
             Spacer(Modifier.height(18.dp))
             Text("PRIVACY & PERMISSIONS", color = Silver, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
