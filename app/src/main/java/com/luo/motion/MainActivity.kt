@@ -135,7 +135,7 @@ private fun LuoMotionScreen(
     var accessConnected by remember { mutableStateOf(accessibilityConnected()) }
     var trackingStatus by remember { mutableStateOf(MotionService.trackingStatus) }
     var gestureStatus by remember { mutableStateOf(MotionService.gestureStatus) }
-    val hasFailure = !active && (trackingStatus.contains("failed", ignoreCase = true) || trackingStatus.startsWith("Could not start"))
+    val hasFailure = !active && trackingStatus != "Touchless mode is off"
 
     LaunchedEffect(Unit) {
         while (true) {
