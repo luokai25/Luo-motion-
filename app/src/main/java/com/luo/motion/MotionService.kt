@@ -172,7 +172,7 @@ class MotionService : LifecycleService() {
         } else {
             trackingStatus = "Hand detected (${hands.size}) — point with your index finger or pinch to tap"
         }
-        if (GestureAccessibilityService.current == null) trackingStatus = "Hand detected, but Android gesture access is not connected. Re-enable Luo Motion in Accessibility settings."
+        if (GestureAccessibilityService.current == null) trackingStatus = "Gesture access is disconnected. Re-enable Luo Motion in Android Accessibility settings."
         val metrics = resources.displayMetrics
         GestureInterpreter.process(hands, metrics.widthPixels, metrics.heightPixels) { command ->
             when (command) {
