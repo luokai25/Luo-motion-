@@ -88,6 +88,11 @@ class MotionService : LifecycleService() {
                             handLandmarker = null
                         }
                     }
+                } catch (error: LinkageError) {
+                    android.util.Log.e(TAG, "MediaPipe native runtime could not be loaded", error)
+                    androidx.core.content.ContextCompat.getMainExecutor(this).execute {
+                        stopMotion("MediaPipe native runtime failed: ${error.javaClass.simpleName}")
+                    }
                 } catch (error: Exception) {
                     android.util.Log.e(TAG, "Unable to initialize hand tracking model", error)
                     androidx.core.content.ContextCompat.getMainExecutor(this).execute {
@@ -153,6 +158,11 @@ class MotionService : LifecycleService() {
             lastFrameTime = timestamp
             synchronized(landmarkerLock) {
                 if (isRunning) handLandmarker?.detectForVideo(mpImage, timestamp)?.let { processResult(it) }
+            }
+        } catch (error: LinkageError) {
+            android.util.Log.e(TAG, "MediaPipe native inference failed", error)
+            androidx.core.content.ContextCompat.getMainExecutor(this).execute {
+                if (isRunning) stopMotion("MediaPipe inference failed: ${error.javaClass.simpleName}")
             }
         } catch (error: Exception) {
             android.util.Log.w(TAG, "Frame processing skipped", error)
