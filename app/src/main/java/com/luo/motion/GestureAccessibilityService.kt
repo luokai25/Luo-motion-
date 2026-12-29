@@ -58,17 +58,35 @@ class GestureAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun dispatchTrackedGesture(label: String, gesture: GestureDescription) {
+        try {
+            val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription) {
+                    MotionService.reportGestureStatus("$label completed")
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription) {
+                    MotionService.reportGestureStatus("$label cancelled by Android")
+                }
+            }, mainHandler)
+            if (!accepted) MotionService.reportGestureStatus("$label rejected by Android")
+            else MotionService.reportGestureStatus("$label dispatched")
+        } catch (error: Exception) {
+            MotionService.reportGestureStatus("$label failed: ${error.javaClass.simpleName}")
+        }
+    }
+
     fun tap(x: Float, y: Float) {
         mainHandler.post {
             val path = Path().apply { moveTo(x, y); lineTo(x + 1f, y + 1f) }
-            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 70)).build(), null, null)
+            dispatchTrackedGesture("Tap", GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 70)).build())
         }
     }
 
     fun swipe(sx: Float, sy: Float, ex: Float, ey: Float, duration: Long) {
         mainHandler.post {
             val path = Path().apply { moveTo(sx, sy); lineTo(ex, ey) }
-            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, duration.coerceIn(100, 800))).build(), null, null)
+            dispatchTrackedGesture("Swipe", GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, duration.coerceIn(100, 800))).build())
         }
     }
 
@@ -79,7 +97,7 @@ class GestureAccessibilityService : AccessibilityService() {
                 val path = Path().apply { moveTo(start.x, start.y); lineTo(end.x, end.y) }
                 builder.addStroke(GestureDescription.StrokeDescription(path, 0, duration.coerceIn(100, 800)))
             }
-            dispatchGesture(builder.build(), null, null)
+            dispatchTrackedGesture("Multi-touch", builder.build())
         }
     }
 
