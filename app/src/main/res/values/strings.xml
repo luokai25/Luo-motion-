@@ -1,1 +1,5 @@
-<resources><string name="app_name">Luo Motion</string><string name="accessibility_description">Translates locally detected hand movements into taps and swipes. Camera frames are not uploaded.</string></resources>
+<resources>
+    <string name="app_name">Luo Motion</string>
+    <string name="accessibility_service_name">Luo Motion gesture control</string>
+    <string name="accessibility_description">Luo Motion uses Android Accessibility only to dispatch user-requested taps, swipes and multi-touch gestures based on locally detected hand movements. It does not retrieve or read window content, screen text, passwords or personal data. Camera frames are processed on-device and are never uploaded. The user can disable this service at any time in Android Settings.</string>
+</resources>
