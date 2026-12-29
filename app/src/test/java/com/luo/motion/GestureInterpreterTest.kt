@@ -37,7 +37,9 @@ class GestureInterpreterTest {
         val commands = mutableListOf<GestureCommand>()
         GestureInterpreter.process(listOf(pointingHandAt(0.35f), pointingHandAt(0.65f)), 1000, 2000, 500L) { commands += it }
         GestureInterpreter.process(listOf(pointingHandAt(0.25f), pointingHandAt(0.75f)), 1000, 2000, 750L) { commands += it }
-        assertTrue(commands.any { it is GestureCommand.MultiSwipe })
+        val zoom = commands.filterIsInstance<GestureCommand.MultiSwipe>().single()
+        val centerX = 500f
+        assertTrue(zoom.paths.all { (start, end) -> kotlin.math.abs(end.x - centerX) > kotlin.math.abs(start.x - centerX) })
     }
 
     private fun pointingHandAt(x: Float): List<Point> = handBase().toMutableList().apply {
