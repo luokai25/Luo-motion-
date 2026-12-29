@@ -82,11 +82,14 @@ object GestureInterpreter {
                 val pa = Point((1f - a.x) * width, a.y * height)
                 val pb = Point((1f - b.x) * width, b.y * height)
                 val delta = if (distance > anchorDistance) 65f else -65f
+                val centerX = (pa.x + pb.x) / 2f
+                val directionA = if (pa.x >= centerX) 1f else -1f
+                val directionB = -directionA
                 emit(
                     GestureCommand.MultiSwipe(
                         listOf(
-                            pa to Point((pa.x - delta).coerceIn(0f, width.toFloat()), pa.y),
-                            pb to Point((pb.x + delta).coerceIn(0f, width.toFloat()), pb.y)
+                            pa to Point((pa.x + directionA * delta).coerceIn(0f, width.toFloat()), pa.y),
+                            pb to Point((pb.x + directionB * delta).coerceIn(0f, width.toFloat()), pb.y)
                         ),
                         220L
                     )
