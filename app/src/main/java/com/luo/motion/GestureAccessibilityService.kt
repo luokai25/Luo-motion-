@@ -1,0 +1,54 @@
+package com.luo.motion
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.widget.FrameLayout
+import kotlin.math.roundToInt
+
+class GestureAccessibilityService : AccessibilityService() {
+    private var wm: WindowManager? = null; private var cursor: FrameLayout? = null
+    private var screenWidth=1; private var screenHeight=1
+    override fun onServiceConnected() {
+        super.onServiceConnected(); current=this; wm=getSystemService(WINDOW_SERVICE) as WindowManager
+        screenWidth=resources.displayMetrics.widthPixels; screenHeight=resources.displayMetrics.heightPixels
+        val view=FrameLayout(this).apply { background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(Color.argb(235,225,232,240)); setStroke(dp(2),Color.DKGRAY) } }
+        val params=WindowManager.LayoutParams(dp(18),dp(18),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT).apply { gravity=Gravity.TOP or Gravity.START }
+        try { wm?.addView(view,params); cursor=view } catch (_:Exception) { }
+    }
+    fun showCursor(x:Float,y:Float,visible:Boolean) {
+        val view=cursor ?: return
+        view.post {
+            view.visibility=if(visible) android.view.View.VISIBLE else android.view.View.INVISIBLE
+            if(visible) { val p=view.layoutParams as? WindowManager.LayoutParams ?: return@post; p.x=x.roundToInt().coerceIn(0,screenWidth-dp(18)); p.y=y.roundToInt().coerceIn(0,screenHeight-dp(18)); try { wm?.updateViewLayout(view,p) } catch (_:Exception) { } }
+        }
+    }
+    fun tap(x:Float,y:Float) { val path=Path().apply { moveTo(x,y); lineTo(x+1f,y+1f) }; dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,70)).build(),null,null) }
+    fun swipe(sx:Float,sy:Float,ex:Float,ey:Float,duration:Long) { val path=Path().apply { moveTo(sx,sy); lineTo(ex,ey) }; dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,duration.coerceIn(100,800))).build(),null,null) }
+    fun multiSwipe(paths:List<Pair<Point,Point>>,duration:Long) {
+        val builder=GestureDescription.Builder()
+        paths.forEach { (start,end)-> val path=Path().apply { moveTo(start.x,start.y); lineTo(end.x,end.y) }; builder.addStroke(GestureDescription.StrokeDescription(path,0,duration.coerceIn(100,800))) }
+        dispatchGesture(builder.build(),null,null)
+    }
+    private fun dp(value:Int)=(value*resources.displayMetrics.density).roundToInt()
+    override fun onAccessibilityEvent(event:AccessibilityEvent?)=Unit
+    override fun onInterrupt()=Unit
+    override fun onDestroy() { current=null; try { cursor?.let { wm?.removeView(it) } } catch (_:Exception) { }; cursor=null; super.onDestroy() }
+    companion object {
+        @Volatile var current:GestureAccessibilityService?=null
+            private set
+        fun isEnabled(context:Context):Boolean {
+            val expected=context.packageName+"/"+GestureAccessibilityService::class.java.name
+            val enabled=Settings.Secure.getString(context.contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            return enabled.split(':').any { it.equals(expected,ignoreCase=true) }
+        }
+    }
+}
